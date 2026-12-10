@@ -1,0 +1,474 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Birthday RSVP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one centered invite card, RSVP form below it; host panel with tallies under that */
+:root{
+  --bg:#F4EFF8; --surface:#FFFFFF; --fg:#22192F; --muted:#6B5F7A; --line:#E2D8EC;
+  --accent:#B0175A; --accent-fg:#FFFFFF; --sun:#E9A100; --chip:#F1E6F5; --ok:#1F7A4D; --no:#A23B3B;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"DM Sans", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17121F; --surface:#221B2D; --fg:#F2ECF7; --muted:#AA9DB9; --line:#3A3048;
+  --accent:#F0609B; --accent-fg:#1A0F17; --sun:#F5C04A; --chip:#2E2540; --ok:#5BC98F; --no:#E68383; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17121F; --surface:#221B2D; --fg:#F2ECF7; --muted:#AA9DB9; --line:#3A3048;
+  --accent:#F0609B; --accent-fg:#1A0F17; --sun:#F5C04A; --chip:#2E2540; --ok:#5BC98F; --no:#E68383; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:620px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+.invite{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px 24px 28px;text-align:center}
+.invite canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+.invite>*:not(canvas){position:relative}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,8vw,52px);line-height:1.02;margin:10px 0 6px;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+.turning{display:inline-block;font-family:var(--display);font-weight:800;background:var(--sun);color:#22192F;border-radius:999px;padding:2px 14px;font-size:15px;margin-bottom:14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 6px;text-align:left}
+.fact{border-top:2px solid var(--line);padding-top:8px;min-width:0}
+.fact b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.fact span{font-weight:500;overflow-wrap:anywhere}
+.note{color:var(--muted);margin:12px auto 0;max-width:46ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:grid;gap:18px}
+h2{font-family:var(--display);font-weight:600;font-size:22px;margin:0}
+label.q{display:block;font-weight:700;margin-bottom:8px}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],textarea,input[type=number]{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.opt input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.opt span{display:inline-block;padding:8px 14px;border-radius:999px;background:var(--chip);border:1.5px solid transparent;font-weight:500;cursor:pointer;user-select:none}
+.opt input:checked+span{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.veg span::before,.nonveg span::before{content:"";display:inline-block;width:10px;height:10px;border:1.5px solid currentColor;margin-right:7px;vertical-align:0;border-radius:2px}
+.veg span::before{background:#2E9B57;border-color:#2E9B57}
+.nonveg span::before{background:#A0522D;border-color:#A0522D;border-radius:50%}
+.opt.nope span{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--accent);opacity:.6;cursor:not-allowed}
+.opt.nope input{cursor:not-allowed}
+.guestbox{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px}
+.guestbox h4{margin:0;font-family:var(--display);font-size:16px}
+.guestbox select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+tr.sub td{border-bottom:1px dashed var(--line);color:var(--muted)}
+tr.sub td:first-child{padding-left:18px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:440px){.row2{grid-template-columns:1fr}}
+button.primary{font:inherit;font-weight:700;background:var(--accent);color:var(--accent-fg);border:0;border-radius:12px;padding:13px 18px;cursor:pointer;width:100%}
+button.primary:disabled{opacity:.55;cursor:default}
+button.ghost{font:inherit;font-weight:500;background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.status{font-size:14px;color:var(--muted);min-height:1.5em}
+.status.good{color:var(--ok)} .status.bad{color:var(--no)}
+.done{background:var(--chip);border-radius:12px;padding:14px 16px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{background:var(--bg);border-radius:12px;padding:12px;text-align:center}
+.tile b{display:block;font-family:var(--display);font-size:28px;font-variant-numeric:tabular-nums}
+.tile small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--accent)}
+.bar .track{background:var(--chip);border-radius:5px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:460px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.pill.yes{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.maybe{background:color-mix(in srgb,var(--sun) 25%,transparent);color:var(--fg)}
+.pill.no{background:color-mix(in srgb,var(--no) 18%,transparent);color:var(--no)}
+.muted{color:var(--muted)}
+.hosthead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){.invite canvas{display:none}}
+</style>
+
+<div class="wrap">
+  <section class="invite" aria-label="Invitation">
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div class="eyebrow">You're invited</div>
+    <h1 id="ev-title">A birthday <em>party</em></h1>
+    <div class="turning" id="ev-age" hidden></div>
+    <div class="facts">
+      <div class="fact"><b>When</b><span id="ev-when">Date to be announced</span></div>
+      <div class="fact"><b>Where</b><span id="ev-where">Venue to be announced</span></div>
+      <div class="fact"><b>RSVP by</b><span id="ev-by">As soon as you can</span></div>
+    </div>
+    <p class="note" id="ev-note">Come hungry. Tell us what you'll drink and eat so we can plan.</p>
+  </section>
+
+  <section class="panel" id="rsvp-panel">
+    <h2>Your RSVP</h2>
+    <p class="status" id="load-status">Loading…</p>
+    <form id="rsvp" hidden>
+      <div style="display:grid;gap:18px">
+        <div>
+          <label class="q" for="g-name">Your name</label>
+          <input type="text" id="g-name" maxlength="60" required autocomplete="name" placeholder="e.g. Arjun">
+        </div>
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend class="q">Are you coming?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="att" id="att-yes" value="yes" required><span>Yes, I'm in</span></label>
+            <label class="opt"><input type="radio" name="att" id="att-maybe" value="maybe"><span>Maybe</span></label>
+            <label class="opt"><input type="radio" name="att" id="att-no" value="no"><span>Can't make it</span></label>
+          </div>
+        </fieldset>
+        <div id="coming-fields" style="display:grid;gap:18px">
+          <fieldset style="border:0;padding:0;margin:0">
+            <legend class="q">What will you drink?</legend>
+            <div class="opts" id="drinks"></div>
+            <div class="opts" id="style-row" hidden style="margin-top:10px">
+              <label class="opt"><input type="radio" name="style" id="style-shots" value="shots"><span>Shots</span></label>
+              <label class="opt"><input type="radio" name="style" id="style-cocktail" value="cocktail"><span>Cocktail</span></label>
+            </div>
+          </fieldset>
+          <fieldset style="border:0;padding:0;margin:0">
+            <legend class="q">Food</legend>
+            <div class="opts">
+              <label class="opt veg"><input type="radio" name="food" id="food-veg" value="veg"><span>Veg</span></label>
+              <label class="opt nonveg"><input type="radio" name="food" id="food-nonveg" value="nonveg"><span>Non-veg</span></label>
+            </div>
+          </fieldset>
+          <fieldset style="border:0;padding:0;margin:0">
+            <legend class="q">Bringing anyone?</legend>
+            <div class="opts">
+              <label class="opt"><input type="radio" name="plus" id="plus-0" value="0" checked><span>Just me</span></label>
+              <label class="opt"><input type="radio" name="plus" id="plus-1" value="1"><span>+1</span></label>
+              <label class="opt"><input type="radio" name="plus" id="plus-2" value="2"><span>+2</span></label>
+              <label class="opt"><input type="radio" name="plus" id="plus-3" value="3"><span>+3</span></label>
+            </div>
+          </fieldset>
+          <div id="plus-ones" style="display:grid;gap:12px"></div>
+        </div>
+        <div>
+          <label class="q" for="g-msg">Message for the birthday star <span class="muted">(optional)</span></label>
+          <textarea id="g-msg" maxlength="300"></textarea>
+        </div>
+        <button class="primary" type="submit" id="send">Send RSVP</button>
+        <p class="status" id="send-status" role="status"></p>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" id="host-login" hidden>
+    <h2>Host login</h2>
+    <form id="login-form" style="display:grid;gap:12px">
+      <div><label class="q" for="l-email">Email</label><input type="email" id="l-email" required autocomplete="username"></div>
+      <div><label class="q" for="l-pass">Password</label><input type="password" id="l-pass" required autocomplete="current-password"></div>
+      <button class="primary" type="submit" id="l-go">Sign in</button>
+      <p class="status" id="l-status" role="status"></p>
+    </form>
+  </section>
+
+  <section class="panel" id="host" hidden>
+    <div class="hosthead"><h2>Guest list</h2><span class="muted" style="font-size:13px">Only you see this · <button type="button" id="signout" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></span></div>
+    <div class="tiles">
+      <div class="tile"><b id="t-yes">0</b><small>Coming</small></div>
+      <div class="tile"><b id="t-maybe">0</b><small>Maybe</small></div>
+      <div class="tile"><b id="t-no">0</b><small>Not coming</small></div>
+    </div>
+    <p class="muted" id="t-head" style="margin:0"></p>
+    <div><h3 style="margin:0 0 8px;font-size:15px">Drinks (yes + maybe)</h3><div class="bars" id="drink-bars"></div></div>
+    <div><h3 style="margin:0 0 8px;font-size:15px">Food (yes + maybe)</h3><div class="bars" id="food-bars"></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>RSVP</th><th>+</th><th>Drink</th><th>Food</th><th>Message</th></tr></thead><tbody id="guest-rows"><tr><td colspan="6" class="muted">No RSVPs yet. Share this page with your guests.</td></tr></tbody></table></div>
+
+    <details>
+      <summary style="cursor:pointer;font-weight:700">Edit party details</summary>
+      <form id="ev-form" style="display:grid;gap:12px;margin-top:14px">
+        <div class="row2">
+          <div><label class="q" for="e-name">Birthday person</label><input type="text" id="e-name" maxlength="40"></div>
+          <div><label class="q" for="e-age">Turning (optional)</label><input type="number" id="e-age" min="1" max="120"></div>
+        </div>
+        <div class="row2">
+          <div><label class="q" for="e-date">Date</label><input type="date" id="e-date"></div>
+          <div><label class="q" for="e-time">Time</label><input type="time" id="e-time"></div>
+        </div>
+        <div><label class="q" for="e-where">Venue</label><input type="text" id="e-where" maxlength="120"></div>
+        <div><label class="q" for="e-by">RSVP by</label><input type="date" id="e-by"></div>
+        <div><label class="q" for="e-note">Note for guests</label><textarea id="e-note" maxlength="300"></textarea></div>
+        <button class="primary" type="submit" id="e-save">Save details</button>
+        <p class="status" id="e-status" role="status"></p>
+      </form>
+    </details>
+  </section>
+</div>
+
+<script>
+const DRINKS=[["vodka","Vodka"],["gin","Gin"],["whiskey","Whiskey"],["beer","Beer"],["none","No alcohol"]];
+const STYLES=[["shots","Shots"],["cocktail","Cocktail"]];
+const NO_STYLE=new Set(["beer","none"]);
+const DRINK_LABEL={};
+for(const [v,l] of DRINKS){DRINK_LABEL[v]=l;for(const [s,sl] of STYLES)DRINK_LABEL[v+"-"+s]=l+" · "+sl;}
+function splitDrink(d){if(!d)return["",""];const i=d.lastIndexOf("-");return i>0&&STYLES.some(s=>s[0]===d.slice(i+1))?[d.slice(0,i),d.slice(i+1)]:[d,""];}
+function joinDrink(b,s){if(!b)return null;if(NO_STYLE.has(b))return b;return s?b+"-"+s:null;}
+const FOOD_LABEL={veg:"Veg",nonveg:"Non-veg"};
+const $=id=>document.getElementById(id);
+
+// drink chips
+const dWrap=$("drinks");
+for(const [v,l] of DRINKS){
+  const lab=document.createElement("label");lab.className="opt";
+  const inp=document.createElement("input");inp.type="radio";inp.name="drink";inp.value=v;inp.id="drink-"+v;
+  const sp=document.createElement("span");sp.textContent=l;
+  if(v==="none"){inp.disabled=true;lab.classList.add("nope");lab.title="Not an option tonight";}
+  lab.append(inp,sp);dWrap.append(lab);
+  inp.addEventListener("change",toggleStyle);
+}
+function toggleStyle(){
+  const d=document.querySelector('input[name=drink]:checked');
+  $("style-row").hidden=!d||NO_STYLE.has(d.value);
+}
+function toggleComing(){
+  const a=document.querySelector('input[name=att]:checked');
+  $("coming-fields").hidden=!!a&&a.value==="no";
+}
+document.querySelectorAll('input[name=att]').forEach(r=>r.addEventListener("change",toggleComing));
+
+// plus-one blocks
+function readPlusOnes(){
+  return [...document.querySelectorAll("#plus-ones .guestbox")].map((b,i)=>({
+    name:b.querySelector("input[type=text]").value.trim(),
+    drink:joinDrink(b.querySelector(".po-drink").value,b.querySelector(".po-style").value),
+    food:(b.querySelector("input[type=radio]:checked")||{}).value||null
+  }));
+}
+function renderPlusOnes(n,prev){
+  prev=prev||readPlusOnes();
+  const wrap=$("plus-ones");wrap.textContent="";
+  for(let i=0;i<n;i++){
+    const p=prev[i]||{};
+    const box=document.createElement("div");box.className="guestbox";
+    const h=document.createElement("h4");h.textContent="Guest "+(i+1);
+    const nl=document.createElement("label");nl.className="q";nl.htmlFor="po-name-"+i;nl.textContent="Name (optional)";
+    const ni=document.createElement("input");ni.type="text";ni.id="po-name-"+i;ni.maxLength=60;ni.value=p.name||"";
+    const dl=document.createElement("label");dl.className="q";dl.htmlFor="po-drink-"+i;dl.textContent="Drink";
+    const ds=document.createElement("select");ds.id="po-drink-"+i;ds.className="po-drink";
+    const o0=document.createElement("option");o0.value="";o0.textContent="Choose a drink";ds.append(o0);
+    for(const [v,l] of DRINKS){const o=document.createElement("option");o.value=v;o.textContent=v==="none"?[...l].map(ch=>ch+"̶").join(""):l;if(v==="none")o.disabled=true;ds.append(o);}
+    const [pb,ps]=splitDrink(p.drink);
+    ds.value=pb||"";
+    const ss=document.createElement("select");ss.id="po-style-"+i;ss.className="po-style";ss.setAttribute("aria-label","Shots or cocktail");ss.style.marginTop="8px";
+    const so=document.createElement("option");so.value="";so.textContent="Shots or cocktail?";ss.append(so);
+    for(const [v,l] of STYLES){const o=document.createElement("option");o.value=v;o.textContent=l;ss.append(o);}
+    ss.value=ps||"";
+    const syncStyle=()=>{ss.hidden=!ds.value||NO_STYLE.has(ds.value);};
+    ds.addEventListener("change",syncStyle);syncStyle();
+    const fl=document.createElement("div");fl.className="q";fl.textContent="Food";
+    const fo=document.createElement("div");fo.className="opts";
+    for(const [v,l] of [["veg","Veg"],["nonveg","Non-veg"]]){
+      const lab=document.createElement("label");lab.className="opt "+(v==="veg"?"veg":"nonveg");
+      const r=document.createElement("input");r.type="radio";r.name="po-food-"+i;r.id="po-food-"+i+"-"+v;r.value=v;r.checked=p.food===v;
+      const s=document.createElement("span");s.textContent=l;lab.append(r,s);fo.append(lab);
+    }
+    const a=document.createElement("div");a.append(nl,ni);
+    const b=document.createElement("div");b.append(dl,ds,ss);
+    const c=document.createElement("div");c.append(fl,fo);
+    box.append(h,a,b,c);wrap.append(box);
+  }
+}
+document.querySelectorAll('input[name=plus]').forEach(r=>r.addEventListener("change",()=>renderPlusOnes(Number(r.value))));
+
+// confetti (static, drawn once)
+(function(){
+  const c=$("confetti");const ctx=c.getContext("2d");
+  function draw(){
+    const r=c.getBoundingClientRect();const dpr=devicePixelRatio||1;
+    c.width=r.width*dpr;c.height=r.height*dpr;ctx.scale(dpr,dpr);
+    const cs=getComputedStyle(document.documentElement);
+    const cols=[cs.getPropertyValue("--accent"),cs.getPropertyValue("--sun"),"#7C5CD6","#2E9B57"];
+    let s=7;const rnd=()=>((s=(s*9301+49297)%233280)/233280);
+    for(let i=0;i<46;i++){
+      const x=rnd()*r.width,y=rnd()*r.height;
+      if(x>r.width*.18&&x<r.width*.82&&y>r.height*.12&&y<r.height*.9)continue;
+      ctx.save();ctx.translate(x,y);ctx.rotate(rnd()*6.28);ctx.fillStyle=cols[i%4].trim();
+      ctx.fillRect(-5,-2,10,4);ctx.restore();
+    }
+  }
+  requestAnimationFrame(draw);
+})();
+
+function fmtDate(d){if(!d)return"";const t=new Date(d+"T00:00");return isNaN(t)?d:t.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"});}
+function fmtTime(t){if(!t)return"";const [h,m]=t.split(":").map(Number);const d=new Date();d.setHours(h,m);return d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});}
+
+let EV={};
+function renderEvent(ev){
+  EV=ev||{};
+  const h=$("ev-title");h.textContent="";
+  if(EV.name){h.append(EV.name+"'s ");const em=document.createElement("em");em.textContent="birthday";h.append(em);}
+  else{h.append("A birthday ");const em=document.createElement("em");em.textContent="party";h.append(em);}
+  $("ev-age").hidden=!EV.age;$("ev-age").textContent=EV.age?"Turning "+EV.age:"";
+  const when=[fmtDate(EV.date),fmtTime(EV.time)].filter(Boolean).join(" · ");
+  $("ev-when").textContent=when||"Date to be announced";
+  $("ev-where").textContent=EV.where||"Venue to be announced";
+  $("ev-by").textContent=EV.by?fmtDate(EV.by):"As soon as you can";
+  $("ev-note").textContent=EV.note||"Come hungry. Tell us what you'll drink and eat so we can plan.";
+  $("e-name").value=EV.name||"";$("e-age").value=EV.age||"";$("e-date").value=EV.date||"";$("e-time").value=EV.time||"";
+  $("e-where").value=EV.where||"";$("e-by").value=EV.by||"";$("e-note").value=EV.note||"";
+}
+
+function fillForm(r){
+  $("g-name").value=r.name||"";
+  if(r.attending)($("att-"+r.attending)||{}).checked=true;
+  const [db_,ds_]=splitDrink(r.drink);
+  if(db_&&$("drink-"+db_))$("drink-"+db_).checked=true;
+  if(ds_&&$("style-"+ds_))$("style-"+ds_).checked=true;
+  toggleStyle();
+  if(r.food&&$("food-"+r.food))$("food-"+r.food).checked=true;
+  const g=Array.isArray(r.guests)?r.guests.slice(0,3):[];
+  ($("plus-"+g.length)||$("plus-0")).checked=true;renderPlusOnes(g.length,g);
+  $("g-msg").value=r.message||"";
+  toggleComing();
+}
+
+function renderHost(docs){
+  const rows=docs.filter(r=>r&&r.attending);
+  const c={yes:0,maybe:0,no:0};let heads=0;const dr={},fd={veg:0,nonveg:0};
+  for(const r of rows){
+    c[r.attending]=(c[r.attending]||0)+1;
+    if(r.attending!=="no"){
+      const people=[r,...(Array.isArray(r.guests)?r.guests:[])];
+      if(r.attending==="yes")heads+=people.length;
+      for(const p of people){
+        if(p.drink)dr[p.drink]=(dr[p.drink]||0)+1;
+        if(p.food)fd[p.food]=(fd[p.food]||0)+1;
+      }
+    }
+  }
+  $("t-yes").textContent=c.yes;$("t-maybe").textContent=c.maybe;$("t-no").textContent=c.no;
+  $("t-head").textContent=rows.length?`Confirmed headcount including extra guests: ${heads}`:"";
+  const bars=(el,entries)=>{
+    el.textContent="";const max=Math.max(1,...entries.map(e=>e[1]));
+    if(!entries.length){const p=document.createElement("p");p.className="muted";p.style.margin=0;p.textContent="Nothing yet";el.append(p);return;}
+    for(const [label,n] of entries){
+      const row=document.createElement("div");row.className="bar";
+      const l=document.createElement("span");l.textContent=label;
+      const tr=document.createElement("span");tr.className="track";const i=document.createElement("i");i.style.width=(n/max*100)+"%";tr.append(i);
+      const em=document.createElement("em");em.textContent=n;row.append(l,tr,em);el.append(row);
+    }
+  };
+  bars($("drink-bars"),Object.entries(dr).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[DRINK_LABEL[k]||k,n]));
+  bars($("food-bars"),(fd.veg||fd.nonveg)?[["Veg",fd.veg],["Non-veg",fd.nonveg]]:[]);
+  const tb=$("guest-rows");tb.textContent="";
+  if(!rows.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=6;td.className="muted";td.textContent="No RSVPs yet. Share this page with your guests.";tr.append(td);tb.append(tr);return;}
+  const order={yes:0,maybe:1,no:2};
+  rows.sort((a,b)=>(order[a.attending]-order[b.attending])||String(a.name).localeCompare(String(b.name)));
+  for(const r of rows){
+    const tr=document.createElement("tr");
+    const cell=t=>{const td=document.createElement("td");td.textContent=t;return td;};
+    const pill=document.createElement("td");const p=document.createElement("span");p.className="pill "+r.attending;p.textContent={yes:"Yes",maybe:"Maybe",no:"No"}[r.attending]||r.attending;pill.append(p);
+    const no=r.attending==="no";
+    const gs=no?[]:(Array.isArray(r.guests)?r.guests:[]);
+    tr.append(cell(r.name||"Guest"),pill,cell(gs.length?("+"+gs.length):""),cell(no?"":(DRINK_LABEL[r.drink]||"")),cell(no?"":(FOOD_LABEL[r.food]||"")),cell(r.message||""));
+    tb.append(tr);
+    gs.forEach((g,i)=>{
+      const s=document.createElement("tr");s.className="sub";
+      s.append(cell("↳ "+(g.name||("Guest "+(i+1)))),cell(""),cell(""),cell(DRINK_LABEL[g.drink]||""),cell(FOOD_LABEL[g.food]||""),cell(""));
+      tb.append(s);
+    });
+  }
+}
+
+// ---- Supabase config ----
+const SUPABASE_URL="https://qmxfxvaoborsusxaoetr.supabase.co";
+const SUPABASE_KEY="sb_publishable_KbtuQv6eM_qsxDU0AMYB5A_LkfsBCQK";
+const HOST_EMAIL="whensnextbrunch@gmail.com";   // must match the email in the RLS policy (see birthday_rsvp.sql)
+
+const evFromDb=r=>r?{name:r.name,age:r.age,date:r.date,time:r.time,where:r.venue,by:r.rsvp_by,note:r.note}:{};
+
+function guestId(){
+  let id=null;
+  try{id=localStorage.getItem("bday_guest_id");}catch(_){}
+  if(!id){
+    id=(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);}));
+    try{localStorage.setItem("bday_guest_id",id);}catch(_){}
+  }
+  return id;
+}
+
+(async()=>{
+  const ls=$("load-status");
+  if(!window.supabase||SUPABASE_URL.startsWith("YOUR_")){ls.textContent="Setup needed: add your Supabase URL and anon key in the script.";ls.className="status bad";return;}
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+  async function loadEvent(){
+    const {data}=await sb.from("bday_event").select("*").eq("id",1).maybeSingle();
+    renderEvent(evFromDb(data));
+  }
+  await loadEvent().catch(()=>{});
+
+  // ---- host ----
+  let hostOn=false,poll=null;
+  async function loadRsvps(){
+    const {data,error}=await sb.from("bday_rsvps").select("*");
+    if(!error)renderHost(data||[]);
+  }
+  function showHost(){
+    if(hostOn)return;hostOn=true;
+    $("host-login").hidden=true;$("host").hidden=false;
+    loadRsvps();poll=setInterval(loadRsvps,15000);
+    $("signout").addEventListener("click",async()=>{await sb.auth.signOut();clearInterval(poll);location.hash="";location.reload();});
+    $("ev-form").addEventListener("submit",async e=>{
+      e.preventDefault();$("e-save").disabled=true;$("e-status").className="status";$("e-status").textContent="Saving…";
+      const row={id:1,name:$("e-name").value.trim(),age:$("e-age").value?Number($("e-age").value):null,date:$("e-date").value,time:$("e-time").value,venue:$("e-where").value.trim(),rsvp_by:$("e-by").value,note:$("e-note").value.trim()};
+      const {error}=await sb.from("bday_event").upsert(row);
+      if(error){$("e-status").className="status bad";$("e-status").textContent="Couldn't save the details. Check your connection and try again.";}
+      else{$("e-status").className="status good";$("e-status").textContent="Saved. Guests now see the new details.";}
+      $("e-save").disabled=false;
+    });
+  }
+  const {data:{session}}=await sb.auth.getSession();
+  if(session&&session.user.email===HOST_EMAIL)showHost();
+  else if(location.hash==="#host"){
+    $("host-login").hidden=false;
+    $("login-form").addEventListener("submit",async e=>{
+      e.preventDefault();const st=$("l-status");$("l-go").disabled=true;st.className="status";st.textContent="Signing in…";
+      const {data,error}=await sb.auth.signInWithPassword({email:$("l-email").value.trim(),password:$("l-pass").value});
+      $("l-go").disabled=false;
+      if(error||!data.user||data.user.email!==HOST_EMAIL){st.className="status bad";st.textContent="Sign in failed.";if(!error)await sb.auth.signOut();return;}
+      st.textContent="";showHost();
+    });
+  }
+
+  // ---- guest ----
+  const gid=guestId();
+  let had=false;
+  try{
+    const {data,error}=await sb.rpc("get_my_rsvp",{p_guest_id:gid});
+    if(error)throw error;
+    if(data&&data[0]){fillForm(data[0]);had=true;}
+    ls.textContent=had?"You've already replied. Change anything below and send again.":"";
+    ls.hidden=!had;
+  }catch(err){ls.textContent="";ls.hidden=true;}
+  $("rsvp").hidden=false;
+  if(had)$("send").textContent="Update RSVP";
+
+  $("rsvp").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const st=$("send-status");st.className="status";
+    const name=$("g-name").value.trim();const att=document.querySelector('input[name=att]:checked');
+    const drink=document.querySelector('input[name=drink]:checked');const food=document.querySelector('input[name=food]:checked');
+    if(!name){st.className="status bad";st.textContent="Add your name so the host knows who's replying.";return;}
+    if(!att){st.className="status bad";st.textContent="Pick yes, maybe or can't make it.";return;}
+    const style=document.querySelector('input[name=style]:checked');
+    const myDrink=drink?joinDrink(drink.value,style&&style.value):null;
+    if(att.value!=="no"&&drink&&!myDrink){st.className="status bad";st.textContent="Pick shots or cocktail for your "+DRINK_LABEL[drink.value]+".";return;}
+    if(att.value!=="no"&&(!drink||!food)){st.className="status bad";st.textContent="Pick a drink and veg or non-veg.";return;}
+    const no=att.value==="no";
+    const guests=no?[]:readPlusOnes().slice(0,3);
+    const missing=guests.findIndex(g=>!g.drink||!g.food);
+    if(missing>=0){st.className="status bad";st.textContent=`Pick a drink (and shots or cocktail) and veg or non-veg for Guest ${missing+1}.`;return;}
+    $("send").disabled=true;st.textContent="Sending…";
+    const {error}=await sb.rpc("submit_rsvp",{p_guest_id:gid,p_name:name,p_attending:att.value,p_drink:no?null:myDrink,p_food:no?null:food.value,p_guests:guests,p_message:$("g-msg").value.trim()});
+    if(error){
+      st.className="status bad";st.textContent="Couldn't send your RSVP. Check your connection and try again.";
+    }else{
+      st.className="status good";
+      st.textContent=no?"Got it. Sorry you can't make it. You can change your reply here any time (on this device).":"You're on the list! You can change your reply here any time (on this device).";
+      $("send").textContent="Update RSVP";
+    }
+    $("send").disabled=false;
+  });
+})();
+</script>
+
+</body></html>
