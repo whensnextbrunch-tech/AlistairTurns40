@@ -21,7 +21,7 @@
 .attrow #att-yes:checked+span{--gfill:var(--accent)}
 @media (prefers-reduced-motion:reduce){#g-name,.attrow #att-yes+span{animation:none}}
 
-section.invite{border-color:transparent;overflow:visible;background:rgba(255,253,250,.94)}
+section.invite{border-color:transparent;overflow:visible;background:rgba(255,255,255,.28)}
 .invite::before{content:"";position:absolute;inset:-4px;border-radius:24px;padding:4px;pointer-events:none;
   background:conic-gradient(from var(--ang),#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
@@ -142,8 +142,8 @@ th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted
 :root[data-theme="dark"]{--bg:#000000;--surface:#141414;--line:#333333;--chip:#262626;background:#000}
 /* pastel rainbow page background (matches dress code palette) */
 html,:root[data-theme="dark"]{background:#FBEFF3}
-:root{--surface:rgba(255,255,255,.62);--line:rgba(120,90,150,.22);--chip:rgba(255,255,255,.75);--input:#fff}
-.invite,.panel{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(120,80,140,.12)}
+:root{--surface:rgba(255,255,255,.28);--line:rgba(120,90,150,.22);--chip:rgba(255,255,255,.75);--input:#fff}
+.invite,.panel{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);box-shadow:0 8px 30px rgba(120,80,140,.12)}
 html body{min-height:100vh;margin:0;background:
   radial-gradient(60vmax 50vmax at 0% 0%,#F9B8C8 0%,transparent 60%),
   radial-gradient(55vmax 45vmax at 100% 10%,#BFD8F6 0%,transparent 60%),
