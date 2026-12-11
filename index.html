@@ -29,6 +29,19 @@ section.invite{border-color:transparent;overflow:visible;background:rgba(255,255
   animation:goldspin 4s linear infinite}
 .invite{isolation:isolate}
 @media (prefers-reduced-motion:reduce){.invite::before{animation:none}}
+
+dialog#name-dlg{border:0;padding:0;background:transparent;overflow:visible;max-width:min(340px,calc(100vw - 32px))}
+dialog#name-dlg::backdrop{background:rgba(60,30,70,.28);backdrop-filter:blur(3px)}
+.dlgcard{position:relative;isolation:isolate;border-radius:20px;padding:26px 22px 20px;text-align:center;color:#22192F;
+  background:linear-gradient(135deg,#FBE0EA,#FFF6D6 50%,#DDEBFA);box-shadow:0 12px 40px rgba(120,80,140,.25)}
+.dlgcard::before{content:"";position:absolute;inset:-4px;border-radius:24px;padding:4px;pointer-events:none;
+  background:conic-gradient(from var(--ang),#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 6px rgba(247,161,190,.9));animation:goldspin 4s linear infinite}
+.dlgcard p{margin:0 0 18px;font-family:var(--display);font-weight:800;font-size:21px;line-height:1.25}
+.dlgbtn{font:inherit;font-weight:700;color:#fff;background:#D62839;border:0;border-radius:999px;padding:10px 26px;cursor:pointer}
+.dlgbtn:hover{background:#B81F2F}
+.dlgbtn:focus-visible{outline:3px solid #F7A1BE;outline-offset:2px}
 </style></head><body>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -242,6 +255,7 @@ html body{min-height:100vh;margin:0;background:
   </section>
 </div>
 
+<dialog id="name-dlg" aria-labelledby="name-dlg-t"><div class="dlgcard"><p id="name-dlg-t">We wanna know your name first</p><button type="button" class="dlgbtn" id="name-dlg-ok">OK</button></div></dialog>
 <script>
 const DRINKS=[["vodka","Vodka - Shots/Cocktails"],["gin","Gin - Shots/Cocktails"],["whiskey","Whiskey - Shots/Cocktails"],["beer","Beer"],["none","No alcohol"]];
 const STYLES=[["shots","Shots"],["cocktail","Cocktail"]];
@@ -277,6 +291,15 @@ function toggleComing(){
   $("dress-field").hidden=!a||a.value==="no";
 }
 document.querySelectorAll('input[name=att]').forEach(r=>r.addEventListener("change",toggleComing));
+$("att-yes").addEventListener("click",e=>{
+  if(!$("g-name").value.trim()){
+    e.preventDefault();e.stopImmediatePropagation();
+    const d=$("name-dlg");if(d.showModal)d.showModal();else alert("We wanna know your name first");
+  }
+});
+$("name-dlg-ok").addEventListener("click",()=>$("name-dlg").close());
+$("name-dlg").addEventListener("close",()=>$("g-name").focus());
+$("name-dlg").addEventListener("click",e=>{if(e.target===$("name-dlg"))$("name-dlg").close();});
 $("att-yes").addEventListener("change",e=>{
   if(!e.target.checked)return;
   const n=matchMedia("(prefers-reduced-motion: reduce)").matches?8:40;
