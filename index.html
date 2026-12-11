@@ -30,6 +30,10 @@ section.invite{border-color:transparent;overflow:visible;background:rgba(255,255
 .invite{isolation:isolate}
 @media (prefers-reduced-motion:reduce){.invite::before{animation:none}}
 
+dialog#dress-dlg{border:0;padding:0;background:transparent;overflow:visible;max-width:min(520px,calc(100vw - 24px))}
+dialog#dress-dlg::backdrop{background:rgba(60,30,70,.45);backdrop-filter:blur(3px)}
+#dress-dlg .dlgcard{padding:14px 14px 16px}
+#dress-dlg .poster{max-height:75vh;width:auto;max-width:100%;margin:0 auto 12px}
 dialog#name-dlg{border:0;padding:0;background:transparent;overflow:visible;max-width:min(340px,calc(100vw - 32px))}
 dialog#name-dlg::backdrop{background:rgba(60,30,70,.28);backdrop-filter:blur(3px)}
 .dlgcard{position:relative;isolation:isolate;border-radius:20px;padding:26px 22px 20px;text-align:center;color:#22192F;
@@ -230,6 +234,7 @@ html body{min-height:100vh;margin:0;background:
         </div>
         <button class="primary" type="submit" id="send">Send RSVP</button>
         <button class="editbtn" type="button" id="edit-rsvp" hidden>Edit RSVP</button>
+        <button class="editbtn" type="button" id="dress-btn">Dress Code</button>
         <p class="status" id="send-status" role="status"></p>
       </div>
     </form>
@@ -259,6 +264,7 @@ html body{min-height:100vh;margin:0;background:
   </section>
 </div>
 
+<dialog id="dress-dlg" aria-label="Dress code"><div class="dlgcard"><img class="poster" id="dress-img" alt="Dress code"><button type="button" class="dlgbtn" id="dress-close">Close</button></div></dialog>
 <dialog id="name-dlg" aria-labelledby="name-dlg-t"><div class="dlgcard"><p id="name-dlg-t">We wanna know your name first</p><button type="button" class="dlgbtn" id="name-dlg-ok">OK</button></div></dialog>
 <script>
 const DRINKS=[["vodka","Vodka - Shots/Cocktails"],["gin","Gin - Shots/Cocktails"],["whiskey","Whiskey - Shots/Cocktails"],["beer","Beer"],["none","No alcohol"]];
@@ -295,6 +301,12 @@ function toggleComing(){
   $("dress-field").hidden=!a||a.value==="no";
 }
 document.querySelectorAll('input[name=att]').forEach(r=>r.addEventListener("change",toggleComing));
+$("dress-btn").addEventListener("click",()=>{
+  const src=document.querySelector("#dress-field img.poster").src;
+  $("dress-img").src=src;$("dress-dlg").showModal();
+});
+$("dress-close").addEventListener("click",()=>$("dress-dlg").close());
+$("dress-dlg").addEventListener("click",e=>{if(e.target===$("dress-dlg"))$("dress-dlg").close();});
 let dlgFocus=null;
 function showDlg(msg,focusEl){
   const d=$("name-dlg");$("name-dlg-t").textContent=msg;dlgFocus=focusEl||null;
