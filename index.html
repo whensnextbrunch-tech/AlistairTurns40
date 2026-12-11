@@ -45,7 +45,7 @@ dialog#name-dlg::backdrop{background:rgba(60,30,70,.28);backdrop-filter:blur(3px
 </style></head><body>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@1,900&display=swap">
 <style>
 /* Layout: one centered invite card, RSVP form below it; host panel with tallies under that */
 :root{
@@ -105,8 +105,17 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,.opt input:focus
 .attrow #att-maybe+span{font-size:16px}
 .attrow #att-no+span{font-size:13px;padding:6px 10px}
 .cdcell{display:grid;place-items:center;padding-top:8px}
-.countdown{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
-.countdown b.num{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:26px;font-weight:800;letter-spacing:0;text-transform:none}
+.countdown{flex:none;display:flex;flex-direction:column;align-items:center;gap:20px}
+.countdown small{position:relative;z-index:1}
+.countdown b.num{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--accent);overflow:visible;
+  font-family:"Playfair Display",Didot,"Bodoni 72",Georgia,serif;font-style:italic;font-weight:900;font-size:76px;line-height:1;letter-spacing:-4px;padding-right:4px;text-transform:none;
+  color:#FFF6E0;-webkit-text-stroke:1.5px #7A0E3C;paint-order:stroke fill;text-shadow:0 2px 0 #7A0E3C,0 4px 10px rgba(122,14,60,.35)}
+.countdown b.num::before{content:"";position:absolute;inset:-4px;border-radius:50%;padding:4px;pointer-events:none;z-index:-1;
+  background:conic-gradient(from var(--ang),#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE,#FFF1A8,#A9D4F5,#F7A1BE);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 6px rgba(247,161,190,.9)) drop-shadow(0 0 10px rgba(169,212,245,.8));animation:goldspin 4s linear infinite}
+.countdown{position:relative;z-index:0}
+@media (prefers-reduced-motion:reduce){.countdown b.num::before{animation:none}}
 .countdown small{font-size:11px;font-weight:600;color:var(--muted);margin:0;white-space:nowrap}
 .fact small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .heart{position:fixed;bottom:-40px;pointer-events:none;z-index:9999;animation:floatup linear forwards}
@@ -181,7 +190,7 @@ html body{min-height:100vh;margin:0;background:
   <section class="panel" id="rsvp-panel">
     <h2>Your RSVP</h2>
     <p class="status" id="load-status">Loading…</p>
-    <form id="rsvp" hidden>
+    <form id="rsvp" hidden novalidate>
       <div style="display:grid;gap:18px">
         <div>
           <label class="q" for="g-name">Your name</label>
@@ -206,16 +215,8 @@ html body{min-height:100vh;margin:0;background:
               <label class="opt nonveg"><input type="radio" name="food" id="food-nonveg" value="nonveg"><span>Non-veg</span></label>
             </div>
           </fieldset>
-          <fieldset style="border:0;padding:0;margin:0">
-            <legend class="q">Bringing anyone?</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="plus" id="plus-0" value="0" checked><span>Just me</span></label>
-              <label class="opt"><input type="radio" name="plus" id="plus-1" value="1"><span>+1</span></label>
-              <label class="opt"><input type="radio" name="plus" id="plus-2" value="2"><span>+2</span></label>
-              <label class="opt"><input type="radio" name="plus" id="plus-3" value="3"><span>+3</span></label>
-            </div>
-          </fieldset>
-          <div id="plus-ones" style="display:grid;gap:12px"></div>
+          <div hidden><input type="radio" name="plus" id="plus-0" value="0" checked></div>
+          <div id="plus-ones" hidden></div>
         </div>
         <div id="msg-field" hidden>
           <label class="q" for="g-msg">Message for the birthday star (saves you a card)</label>
@@ -291,14 +292,19 @@ function toggleComing(){
   $("dress-field").hidden=!a||a.value==="no";
 }
 document.querySelectorAll('input[name=att]').forEach(r=>r.addEventListener("change",toggleComing));
-$("att-yes").addEventListener("click",e=>{
+let dlgFocus=null;
+function showDlg(msg,focusEl){
+  const d=$("name-dlg");$("name-dlg-t").textContent=msg;dlgFocus=focusEl||null;
+  if(d.showModal){if(!d.open)d.showModal();}else{alert(msg);if(focusEl)focusEl.focus();}
+}
+["att-yes","att-no"].forEach(id=>$(id).addEventListener("click",e=>{
   if(!$("g-name").value.trim()){
     e.preventDefault();e.stopImmediatePropagation();
-    const d=$("name-dlg");if(d.showModal)d.showModal();else alert("We wanna know your name first");
+    showDlg("We wanna know your name first",$("g-name"));
   }
-});
+}));
 $("name-dlg-ok").addEventListener("click",()=>$("name-dlg").close());
-$("name-dlg").addEventListener("close",()=>$("g-name").focus());
+$("name-dlg").addEventListener("close",()=>{if(dlgFocus){dlgFocus.scrollIntoView({block:"center"});dlgFocus.focus({preventScroll:true});}});
 $("name-dlg").addEventListener("click",e=>{if(e.target===$("name-dlg"))$("name-dlg").close();});
 $("att-yes").addEventListener("change",e=>{
   if(!e.target.checked)return;
@@ -477,12 +483,12 @@ function guestId(){
     const st=$("send-status");st.className="status";
     const name=$("g-name").value.trim();const att=document.querySelector('input[name=att]:checked');
     const drink=document.querySelector('input[name=drink]:checked');const food=document.querySelector('input[name=food]:checked');
-    if(!name){st.className="status bad";st.textContent="Add your name so the host knows who's replying.";return;}
-    if(!att){st.className="status bad";st.textContent="Pick yes or can't make it.";return;}
-    if(att.value!=="no"&&(!drink||!food)){st.className="status bad";st.textContent="Pick a drink and veg or non-veg.";return;}
-    if(!$("g-msg").value.trim()){st.className="status bad";st.textContent="Add a message for the birthday star.";$("g-msg").focus();return;}
+    if(!name){showDlg("We wanna know your name first",$("g-name"));return;}
+    if(!att){showDlg("Please select one of these options",$("att-yes"));return;}
+    if(att.value!=="no"&&(!drink||!food)){showDlg("We would like to know what you will be drinking and if you prefer veg food",document.querySelector(drink?"input[name=food]":"input[name=drink]"));return;}
+    if(!$("g-msg").value.trim()){showDlg("Come on, write Aly a message for his B'day",$("g-msg"));return;}
     const no=att.value==="no";
-    const guests=no?[]:readPlusOnes().slice(0,3);
+    const guests=[];
     const missing=guests.findIndex(g=>!g.drink||!g.food);
     if(missing>=0){st.className="status bad";st.textContent=`Pick a drink and veg or non-veg for Guest ${missing+1}.`;return;}
     $("send").disabled=true;st.textContent="Sending…";
